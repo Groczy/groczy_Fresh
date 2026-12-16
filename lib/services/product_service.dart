@@ -251,7 +251,7 @@ class OrderService {
 
   // ── Place Order ─────────────────────────────────────────────────────────────
   Future<String> placeOrder(OrderModel order) async {
-    // v5 build (v4 order fix + WhatsApp webhook): if an error message does NOT contain "v4",
+    // v6 build (v4 order fix + WhatsApp webhook, form-encoded): if an error message does NOT contain "v4",
     // the website is still serving the old cached build.
     final authUid = FirebaseAuth.instance.currentUser?.uid;
     if (authUid == null) {
@@ -320,7 +320,7 @@ class OrderService {
     try {
       await _db.collection('orders').doc(orderId).set(orderData);
     } catch (e) {
-      throw Exception('v5 order write failed: $e');
+      throw Exception('v6 order write failed: $e');
     }
 
     // WhatsApp confirmation via Make webhook (free plan: no Cloud Function).
@@ -337,19 +337,21 @@ class OrderService {
           .post(
             Uri.parse(
                 'https://hook.eu1.make.com/8sbe2p9x29gbsfklt2607332qtxfv28p'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({
+            // Form-encoded (not JSON): JSON triggers a CORS preflight in
+            // the browser which Make does not answer, so the POST never
+            // arrives. Form fields reach Make as the same {{1.field}} values.
+            body: {
               'orderId': orderId,
               'customerName': addr.name.isNotEmpty ? addr.name : order.userName,
               'customerPhone': phone,
               'address':
                   '${addr.fullAddress}, ${addr.city}, ${addr.state} ${addr.pincode}',
               'plan': itemsText.isEmpty ? 'Groczy Order' : itemsText,
-              'amount': order.grandTotal,
+              'amount': order.grandTotal.toString(),
               'payment': paymentMethod == 'cod' ? 'COD' : paymentMethod,
               'deliverySlot': 'Jald hi (30 min)',
               'vendorPhone': '919711901207',
-            }),
+            },
           )
           .timeout(const Duration(seconds: 10));
     } catch (_) {
