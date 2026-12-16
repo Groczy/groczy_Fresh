@@ -50,6 +50,9 @@ app.*.map.json
 
 # Local configuration
 .env
+
+# Cloud Functions deps
+functions/node_modules/
 *.local
 
 # macOS

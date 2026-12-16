@@ -12,7 +12,7 @@ import '../../providers/providers.dart';
 import '../../widgets/web_navbar.dart';
 
 /// Live URL of the customer web app — used when sharing a referral code.
-const String _kSiteUrl = 'https://groczy.github.io/groczy_customer/';
+const String _kSiteUrl = 'https://groczy.github.io/groczy_Fresh/';
 
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});

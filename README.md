@@ -17,7 +17,7 @@ Admins use a separate app ([groczy_admin](https://github.com/Groczy/groczy_admin
 
 ## Live Site
 
-https://groczy.github.io/groczy_customer/
+https://groczy.github.io/groczy_Fresh/
 
 ## Getting Started
 
@@ -29,7 +29,7 @@ flutter run -d chrome
 ### Build for production
 
 ```bash
-flutter build web --release --base-href "/groczy_customer/"
+flutter build web --release --base-href "/groczy_Fresh/"
 ```
 
 `--base-href` must match the repository name, since the app is served from the
