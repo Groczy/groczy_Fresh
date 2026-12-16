@@ -146,10 +146,15 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
 
     setState(() => _placing = true);
     try {
-      final orderId = await ref.read(orderServiceProvider).placeOrder(order);
+      await ref.read(orderServiceProvider).placeOrder(order);
       ref.read(cartProvider.notifier).clearCart();
       ref.read(couponProvider.notifier).removeCoupon();
-      if (mounted) context.go('${AppRoutes.orderDetail}/$orderId');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Order placed successfully!')),
+        );
+        context.go(AppRoutes.home);
+      }
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Order failed: $e')));
     } finally {
