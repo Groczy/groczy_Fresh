@@ -1,5 +1,8 @@
+import 'dart:convert';
 import 'dart:math';
+import 'package:http/http.dart' as http;
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:uuid/uuid.dart';
 import '../models/models.dart';
 
@@ -211,21 +214,10 @@ class ProductService {
       'createdAt': FieldValue.serverTimestamp(),
       'isVerifiedPurchase': true,
     });
-    // Atomically update rating using transaction to avoid race conditions
-    await _db.runTransaction((tx) async {
-      final reviews = await _db
-          .collection('reviews')
-          .where('productId', isEqualTo: productId)
-          .get();
-      final totalRating = reviews.docs
-          .map((d) => (d.data()['rating'] as num).toDouble())
-          .fold(0.0, (a, b) => a + b);
-      final avgRating = totalRating / reviews.docs.length;
-      tx.update(_db.collection('products').doc(productId), {
-        'rating': double.parse(avgRating.toStringAsFixed(1)),
-        'total_reviews': reviews.docs.length,
-      });
-    });
+    // Live Firestore rules allow customers to create reviews, but only an
+    // admin may update products. Product rating/total_reviews aggregation
+    // must therefore run from admin/Cloud Function, not from the customer
+    // app; attempting it here would fail after the review was saved.
   }
 
   // ── Wishlist ─────────────────────────────────────────────────────────────────
@@ -259,19 +251,62 @@ class OrderService {
 
   // ── Place Order ─────────────────────────────────────────────────────────────
   Future<String> placeOrder(OrderModel order) async {
+    // v5 build (v4 order fix + WhatsApp webhook): if an error message does NOT contain "v4",
+    // the website is still serving the old cached build.
+    final authUid = FirebaseAuth.instance.currentUser?.uid;
+    if (authUid == null) {
+      throw Exception('v4: login session nahi mila, dobara login karo');
+    }
     final orderId = 'GRZ${const Uuid().v4().replaceAll('-', '').substring(0, 10).toUpperCase()}';
-    // Generate OTP only if require_otp is enabled in config
-    final config = await _db.collection('config').doc('delivery').get();
-    final requireOtp = config.data()?['require_otp'] as bool? ?? true;
+
+    // Config read must never block the order: if it fails for any reason,
+    // fall back to requiring an OTP and continue.
+    var requireOtp = true;
+    try {
+      final config = await _db.collection('config').doc('delivery').get();
+      requireOtp = config.data()?['require_otp'] as bool? ?? true;
+    } catch (_) {
+      requireOtp = true;
+    }
     final deliveryOtp = requireOtp
         ? (1000 + Random().nextInt(9000)).toString()
         : null;
-    final batch = _db.batch();
 
-    // Create order
-    batch.set(_db.collection('orders').doc(orderId), {
-      ...order.toMap(),
+    final paymentMethod =
+        ['cod', 'online', 'wallet'].contains(order.paymentMethod)
+            ? order.paymentMethod
+            : 'cod';
+
+    // Explicit whitelist map: ONLY the fields live Firestore rules allow
+    // in isCustomerOrderCreate(), with values forced to match the rules.
+    // userId comes from FirebaseAuth directly so it always equals
+    // request.auth.uid. No user-document update, no coupon update.
+    final orderData = <String, dynamic>{
       'id': orderId,
+      'userId': authUid,
+      'userName': order.userName,
+      'userPhone': order.userPhone,
+      'items': order.items.map((i) => i.toMap()).toList(),
+      'deliveryAddress': order.deliveryAddress.toMap(),
+      'subtotal': order.subtotal.toDouble(),
+      'deliveryFee': order.deliveryFee.toDouble(),
+      'discount': order.discount.toDouble(),
+      'walletUsed':
+          paymentMethod == 'wallet' ? order.walletUsed.toDouble() : 0.0,
+      'grandTotal': order.grandTotal.toDouble(),
+      'status': 'pending',
+      'paymentMethod': paymentMethod,
+      'paymentId': order.paymentId,
+      'isPaid': paymentMethod != 'cod',
+      'deliveryPartnerId': null,
+      'deliveryPartnerName': null,
+      'deliveryPartnerPhone': null,
+      'createdAt': Timestamp.fromDate(order.createdAt),
+      'estimatedDelivery': order.estimatedDelivery != null
+          ? Timestamp.fromDate(order.estimatedDelivery!)
+          : null,
+      'couponCode': order.couponCode,
+      'specialInstructions': order.specialInstructions,
       if (deliveryOtp != null) 'deliveryOtp': deliveryOtp,
       'statusHistory': [
         {
@@ -280,38 +315,46 @@ class OrderService {
           'message': 'Order placed successfully',
         }
       ],
-    });
+    };
 
-    // Update user bookkeeping in ONE update to match Firestore rules
-    // (isOwnerOrderBookkeepingUpdate allows only totalOrders + walletBalance).
-    batch.update(_db.collection('users').doc(order.userId), {
-      'totalOrders': FieldValue.increment(1),
-      if (order.walletUsed > 0)
-        'walletBalance': FieldValue.increment(-order.walletUsed),
-    });
-
-    await batch.commit();
-
-    // Increment coupon usedCount if applied
-    if (order.couponCode != null && order.couponCode!.isNotEmpty) {
-      final couponSnap = await _db
-          .collection('coupons')
-          .where('code', isEqualTo: order.couponCode)
-          .limit(1)
-          .get();
-      if (couponSnap.docs.isNotEmpty) {
-        try {
-          await couponSnap.docs.first.reference.update({
-            'usedCount': FieldValue.increment(1),
-            'usedBy': FieldValue.arrayUnion([order.userId]),
-          });
-        } catch (_) {
-          // Coupon usage bookkeeping is admin-only in Firestore rules;
-          // ignore client-side failure so the placed order still succeeds.
-        }
-      }
+    try {
+      await _db.collection('orders').doc(orderId).set(orderData);
+    } catch (e) {
+      throw Exception('v5 order write failed: $e');
     }
 
+    // WhatsApp confirmation via Make webhook (free plan: no Cloud Function).
+    // Fire-and-forget: if this fails, the order is still placed successfully.
+    try {
+      final addr = order.deliveryAddress;
+      var phone = (addr.contact.isNotEmpty ? addr.contact : order.userPhone)
+          .replaceAll(RegExp(r'\D'), '');
+      if (phone.length == 10) phone = '91$phone';
+      final itemsText = order.items
+          .map((i) => '${i.productName} x${i.quantity}')
+          .join(', ');
+      await http
+          .post(
+            Uri.parse(
+                'https://hook.eu1.make.com/8sbe2p9x29gbsfklt2607332qtxfv28p'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'orderId': orderId,
+              'customerName': addr.name.isNotEmpty ? addr.name : order.userName,
+              'customerPhone': phone,
+              'address':
+                  '${addr.fullAddress}, ${addr.city}, ${addr.state} ${addr.pincode}',
+              'plan': itemsText.isEmpty ? 'Groczy Order' : itemsText,
+              'amount': order.grandTotal,
+              'payment': paymentMethod == 'cod' ? 'COD' : paymentMethod,
+              'deliverySlot': 'Jald hi (30 min)',
+              'vendorPhone': '919711901207',
+            }),
+          )
+          .timeout(const Duration(seconds: 10));
+    } catch (_) {
+      // Ignore: WhatsApp message failure must not fail the order.
+    }
     return orderId;
   }
 
@@ -338,6 +381,8 @@ class OrderService {
     await _db.collection('orders').doc(orderId).update({
       'status': 'cancelled',
       'cancellationReason': reason,
+      // Required by live rules: isOwnerCancellation() checks this value.
+      'cancelledBy': 'customer',
       'statusHistory': FieldValue.arrayUnion([
         {
           'status': 'cancelled',
@@ -377,9 +422,8 @@ class OrderService {
   }
 
   Future<void> applyCoupon(String couponId) async {
-    await _db.collection('coupons').doc(couponId).update({
-      'usedCount': FieldValue.increment(1),
-    });
+    // Intentionally no client-side write: live Firestore rules allow only an
+    // admin to update coupons. Record coupon usage from admin/Cloud Function.
   }
 
   // ── Delivery Tracking ───────────────────────────────────────────────────────
