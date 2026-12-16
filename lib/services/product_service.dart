@@ -282,22 +282,12 @@ class OrderService {
       ],
     });
 
-    // Update user total orders
+    // Update user bookkeeping in ONE update to match Firestore rules
+    // (isOwnerOrderBookkeepingUpdate allows only totalOrders + walletBalance).
     batch.update(_db.collection('users').doc(order.userId), {
       'totalOrders': FieldValue.increment(1),
-    });
-
-    // Deduct wallet if used
-    if (order.walletUsed > 0) {
-      batch.update(_db.collection('users').doc(order.userId), {
+      if (order.walletUsed > 0)
         'walletBalance': FieldValue.increment(-order.walletUsed),
-      });
-    }
-
-    // Add loyalty points (1 point per ₹10)
-    final points = (order.grandTotal / 10).floor();
-    batch.update(_db.collection('users').doc(order.userId), {
-      'loyaltyPoints': FieldValue.increment(points),
     });
 
     await batch.commit();
@@ -310,10 +300,15 @@ class OrderService {
           .limit(1)
           .get();
       if (couponSnap.docs.isNotEmpty) {
-        await couponSnap.docs.first.reference.update({
-          'usedCount': FieldValue.increment(1),
-          'usedBy': FieldValue.arrayUnion([order.userId]),
-        });
+        try {
+          await couponSnap.docs.first.reference.update({
+            'usedCount': FieldValue.increment(1),
+            'usedBy': FieldValue.arrayUnion([order.userId]),
+          });
+        } catch (_) {
+          // Coupon usage bookkeeping is admin-only in Firestore rules;
+          // ignore client-side failure so the placed order still succeeds.
+        }
       }
     }
 
