@@ -473,6 +473,13 @@ footer a{color:#ffd166}
 @media (prefers-color-scheme:dark){.compact-sum .cs-first{color:var(--brand)}}
 .compact-sum .cs-sub{font-weight:700;color:var(--muted)}
 .compact-sum .btn{width:100%;margin-top:12px;min-height:52px;display:inline-flex;align-items:center;justify-content:center}
+.b-cust-fields{margin-top:16px;padding-top:16px;border-top:1.5px dashed var(--line);display:grid;gap:4px}
+.b-cust-fields h4{margin:0 0 6px;font-size:1.05rem;line-height:1.35;color:var(--ink)}
+.b-cust-fields label{margin-top:10px}
+.b-cust-fields textarea{min-height:74px;resize:vertical}
+.b-cust-err{display:none;margin:10px 0 0;background:#fdecec;color:#8f1d1d;border:1.5px solid #f3b8b8;border-radius:12px;padding:11px 14px;font-weight:700;line-height:1.45}
+@media (prefers-color-scheme:dark){.b-cust-err{background:#3a1717;color:#ffb8b8;border-color:#7a3333}}
+.b-cust-fields input.field-error,.b-cust-fields textarea.field-error{border-color:#d92d20;box-shadow:0 0 0 3px rgba(217,45,32,.22)}
 
 /* Daily tokri weight breakdown in builder summary */
 .tokri-breakdown{margin:0 0 16px;padding:14px;background:var(--surface);border:1.5px solid var(--line);border-radius:16px}
@@ -522,6 +529,31 @@ footer a{color:#ffd166}
 @media (prefers-color-scheme:dark){.week-greet h3{color:var(--brand)}}
 .week-greet p{margin:4px 0 0;color:var(--muted)}
 @media (max-width:640px){.bar-actions{flex-wrap:wrap;justify-content:flex-end}.login-btn{padding:8px 11px}.user-chip{max-width:170px}.wa-generic{display:none}}
+
+/* ===== Dark-mode contrast fix ===== */
+/* Light-background cards always carry dark text, in both modes */
+.week-tomorrow,.week-day.today,.week-day.tomorrow,.week-reminder{color:#17251b}
+.week-tomorrow .witems,.week-tomorrow .week-send-note{color:#52614f}
+.week-day.today .wdt,.week-day.tomorrow .wdt{color:#52614f}
+.week-badge{color:#0f5132}
+@media (prefers-color-scheme:dark){
+  /* Today hero card: deep green gradient so white text stays readable */
+  .week-today{background:linear-gradient(135deg,#14532d,#0c3520)}
+  /* Brand green is light in dark mode: dark text on brand backgrounds */
+  .btn:not(.wa):not(.decline):not(.ghost),
+  .lang-toggle button[aria-pressed="true"],
+  .topnav button[aria-pressed="true"],
+  .cmp>div.cmp-head.g,
+  .seg button[aria-pressed="true"],
+  .step::before,
+  .stepper button:active,
+  .gram-card[aria-pressed="true"]::after,
+  .days-cards button[aria-pressed="true"]::after,
+  .user-chip .avatar-init{color:#0a2013}
+  .bstep-num{background:linear-gradient(135deg,#14532d,#0c3520);color:#fff}
+  .topnav button[aria-pressed="true"]{background:var(--brand)}
+  .bsticky .tx b{color:var(--brand)}
+}
 </style>
 
 </head>
@@ -878,6 +910,21 @@ footer a{color:#ffd166}
       <div class="card compact-sum">
         <div class="cs-label" data-i18n="bFirst">First week trial (10% off)</div>
         <div class="cs-price"><span class="cs-first" id="compactFirst"></span><span class="cs-sub" id="compactSub"></span></div>
+        <div class="b-cust-fields" id="builderCustFields">
+          <h4 data-i18n="bCustTitle">Your details for delivery</h4>
+          <label for="bCustName" data-i18n="labelName">Your name *</label>
+          <input id="bCustName" autocomplete="name" data-i18n-ph="phName" placeholder="e.g. Rahul Sharma">
+          <label for="bCustMobile" data-i18n="labelPhone">Mobile number *</label>
+          <input id="bCustMobile" type="tel" inputmode="tel" autocomplete="tel" maxlength="13" data-i18n-ph="phPhone" placeholder="10-digit number">
+          <label for="bCustAddress" data-i18n="labelAddress">Delivery address (Sector 30, Faridabad) *</label>
+          <textarea id="bCustAddress" autocomplete="street-address" data-i18n-ph="phAddress" placeholder="House/flat number, street, landmark"></textarea>
+          <label for="bCustSlot" data-i18n="labelSlot">Delivery time</label>
+          <select id="bCustSlot">
+            <option value="7-8 AM" selected data-i18n="optSlot1">7–8 AM</option>
+            <option value="8-9 AM" data-i18n="optSlot2">8–9 AM</option>
+          </select>
+          <p class="b-cust-err" id="bCustErr" role="alert"></p>
+        </div>
         <a class="btn wa" id="builderWaBtn3" href="https://wa.me/918623868696" target="_blank" rel="noopener" data-i18n="bOrderBtn">Order this package on WhatsApp</a>
       </div>
       <div class="card builder-dontwant">
@@ -1185,6 +1232,7 @@ var STRINGS = {
     bFirst: "Pehla hafta trial (10% off)",
     bNote: "Advance nahi — paisa pehli delivery par. Phir upar wala hafte ka daam. Sabji rate ₹72/kg, Family plan wala hi hisaab (6.3kg ≈ ₹450).",
     bOrderBtn: "Ye package WhatsApp par order karein",
+    bCustTitle: "Delivery ke liye aapki detail bharein",
     bDislikeSub: "Example: Aloo nahi chahiye — iski jagah Kaddu dein.",
     bReplace: "Badle mein kya dein?",
     bSwapNote: "Swap free hai — weight utna hi milega, daam nahi badlega.",
@@ -1462,6 +1510,7 @@ var STRINGS = {
     bFirst: "First week trial (10% off)",
     bNote: "No advance — pay on first delivery. Then the weekly price above. Vegetable rate ₹72/kg, same maths as the Family plan (6.3kg ≈ ₹450).",
     bOrderBtn: "Order this package on WhatsApp",
+    bCustTitle: "Your details for delivery",
     bDislikeSub: "Example: no Aloo — give Kaddu instead.",
     bReplace: "Give this instead",
     bSwapNote: "Swapping is free — you get the same weight, price does not change.",
@@ -1731,18 +1780,27 @@ function setLang(lang, save){
     if (typeof v === "string") el.setAttribute("alt", v);
   });
   
-// Order confirmation: website order -> Make webhook -> WhatsApp messages
-$("waBtn").addEventListener("click", function(){
-  var p = PLANS[$("plan").value];
-  var digits = $("ph").value.replace(/\D/g, "");
-  if (digits.length === 12 && digits.indexOf("91") === 0) digits = digits.slice(2);
-  if (digits.length !== 10) return;
-  var orderId = "GRZ-" + Date.now().toString().slice(-6);
-  fetch("https://hook.eu1.make.com/8sbe2p9x29gbsfklt2607332qtxfv28p", {
-    method: "POST",
-    headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({
-      orderId: orderId,
+// Order confirmation: plans page order -> Make webhook -> WhatsApp + sheet auto-fill
+if (!window.__groczyPlanOrderHooked) {
+  window.__groczyPlanOrderHooked = true;
+  $("waBtn").addEventListener("click", function(){
+    if (typeof missingFields === "function" && missingFields().length) return;
+    var key = $("plan").value, p = PLANS[key];
+    var digits = $("ph").value.replace(/\D/g, "");
+    if (digits.length === 12 && digits.indexOf("91") === 0) digits = digits.slice(2);
+    if (digits.length !== 10) return;
+    var now = Date.now();
+    if (window.__groczyLastPlanOrder && now - window.__groczyLastPlanOrder < 15000) return;
+    window.__groczyLastPlanOrder = now;
+    var extra = {
+      chhota:  {gram:500, weeklyPrice:260, fruit:"Na",   exotic:"Na",   days:7},
+      family:  {gram:900, weeklyPrice:450, fruit:"Na",   exotic:"Na",   days:7},
+      premium: {gram:850, weeklyPrice:699, fruit:"Na",   exotic:"Haan", days:7},
+      fruit:   {gram:0,   weeklyPrice:349, fruit:"Haan", exotic:"Na",   days:3},
+      combo:   {gram:900, weeklyPrice:749, fruit:"Haan", exotic:"Na",   days:7}
+    }[key] || {};
+    var body = new URLSearchParams({
+      orderId: "GRZ-P" + now.toString().slice(-6),
       customerName: $("nm").value.trim(),
       customerPhone: "91" + digits,
       address: $("ad").value.trim(),
@@ -1750,10 +1808,21 @@ $("waBtn").addEventListener("click", function(){
       amount: p.first,
       payment: "COD",
       deliverySlot: ($("slot").value === "8-9" ? "Subah 8-9 baje" : "Subah 7-8 baje"),
-      vendorPhone: "919711901207"
-    })
-  }).catch(function(){});
-});
+      vendorPhone: "919711901207",
+      noVeg: $("np").value.trim(),
+      gram: extra.gram || "",
+      weeklyPrice: extra.weeklyPrice || "",
+      fruit: extra.fruit || "",
+      exotic: extra.exotic || "",
+      days: extra.days || ""
+    });
+    fetch("https://hook.eu1.make.com/8sbe2p9x29gbsfklt2607332qtxfv28p", {
+      method: "POST",
+      body: body,
+      keepalive: true
+    }).catch(function(){});
+  });
+}
 
 document.querySelectorAll(".lang-toggle button").forEach(function(b){
     b.setAttribute("aria-pressed", b.getAttribute("data-lang") === currentLang ? "true" : "false");
@@ -1981,6 +2050,72 @@ function renderTokri(hi){
     ?"Nahi chahiye wali sabzi ki jagah badli hui sabzi utne hi weight mein milegi."
     :"Vegetables you don't want will be replaced with the same weight of another sabzi.";
 }
+function builderCustomer(){
+  var name=($("bCustName")?$("bCustName").value:"").trim();
+  var mobile=($("bCustMobile")?$("bCustMobile").value:"").replace(/\D/g,"");
+  if(mobile.length===12&&mobile.indexOf("91")===0)mobile=mobile.slice(2);
+  var address=($("bCustAddress")?$("bCustAddress").value:"").trim();
+  var slot=$("bCustSlot")?$("bCustSlot").value:"7-8 AM";
+  return {name:name,mobile:mobile,address:address,slot:slot};
+}
+function validateBuilderOrder(e){
+  var hi=currentLang!=="en", cust=builderCustomer(), bad=[];
+  var checks=[
+    {id:"bCustName",ok:cust.name.length>=2,msg:hi?"Naam likhna zaroori hai.":"Please write your name."},
+    {id:"bCustMobile",ok:/^[6-9]\d{9}$/.test(cust.mobile),msg:hi?"Sahi 10-digit mobile number likhein (6, 7, 8 ya 9 se shuru).":"Please write a correct 10-digit mobile number (starting with 6, 7, 8 or 9)."},
+    {id:"bCustAddress",ok:cust.address.length>=8,msg:hi?"Delivery ka poora pata likhein (Sector 30, Faridabad).":"Please write the full delivery address (Sector 30, Faridabad)."}
+  ];
+  checks.forEach(function(ch){
+    var el=$(ch.id);
+    if(el)el.classList.toggle("field-error",!ch.ok);
+    if(!ch.ok)bad.push(ch);
+  });
+  var err=$("bCustErr");
+  if(bad.length){
+    if(e)e.preventDefault();
+    if(err){err.textContent="⚠ "+bad.map(function(b){return b.msg;}).join(" ");err.style.display="block";}
+    var first=$(bad[0].id);
+    if(first){first.scrollIntoView({behavior:"smooth",block:"center"});setTimeout(function(){first.focus({preventScroll:true});},350);}
+    return false;
+  }
+  if(err){err.textContent="";err.style.display="none";}
+  builderRender();
+  sendBuilderOrder(cust);
+  return true;
+}
+function sendBuilderOrder(cust){
+  var now = Date.now();
+  if (window.__groczyLastBuilderOrder && now - window.__groczyLastBuilderOrder < 15000) return;
+  window.__groczyLastBuilderOrder = now;
+  var c = builderCalc();
+  var planName = "Custom Package " + builder.grams + "g x " + builder.days + " din"
+    + (builder.fruit ? " + Fruit" : "") + (builder.exotic ? " + Exotic" : "");
+  var body = new URLSearchParams({
+    orderId: "GRZ-C" + now.toString().slice(-6),
+    customerName: cust.name,
+    customerPhone: "91" + cust.mobile,
+    address: cust.address,
+    plan: planName,
+    amount: c.first,
+    payment: "COD",
+    deliverySlot: cust.slot,
+    vendorPhone: "919711901207",
+    noVeg: builder.dislike.join(", "),
+    replaceVeg: builder.dislike.map(function(item){
+      return item + " -> " + (builder.replace[item] || "jo mausmi sabzi available ho");
+    }).join(", "),
+    gram: builder.grams,
+    weeklyPrice: c.weekly,
+    fruit: builder.fruit ? "Haan" : "Na",
+    exotic: builder.exotic ? "Haan" : "Na",
+    days: builder.days
+  });
+  fetch("https://hook.eu1.make.com/8sbe2p9x29gbsfklt2607332qtxfv28p", {
+    method: "POST",
+    body: body,
+    keepalive: true
+  }).catch(function(){});
+}
 function builderRender(){
   var c = builderCalc(), hi = currentLang!=="en";
   $("peopleOut").textContent = builder.people;
@@ -2055,9 +2190,10 @@ function builderRender(){
     "*Hafte mein kul / Weekly total:* " + totalKg.toFixed(1) + " kg",
     "*Pehla hafta / First week:* " + money(c.first) + " (paisa pehli delivery par / pay on first delivery)",
     "*Uske baad / After that:* " + money(c.weekly) + "/hafta (per week)",
-    "*Naam / Name:* ",
-    "*Mobile:* ",
-    "*Pata / Address (Sector 30, Faridabad):* "
+    "*Naam / Name:* " + builderCustomer().name,
+    "*Mobile:* " + builderCustomer().mobile,
+    "*Pata / Address (Sector 30, Faridabad):* " + builderCustomer().address,
+    "*Delivery time:* " + builderCustomer().slot
   ];
   $("builderWaBtn").href = "https://wa.me/918623868696?text=" + encodeURIComponent(lines.join("\n"));
   $("builderWaBtn2").href = $("builderWaBtn").href;
@@ -2085,6 +2221,13 @@ document.querySelectorAll("[data-modify]").forEach(function(b){
 });
 document.querySelectorAll(".lang-toggle button").forEach(function(b){
   b.addEventListener("click", function(){ setTimeout(builderRender, 0); });
+});
+["bCustName","bCustMobile","bCustAddress"].forEach(function(id){
+  $(id).addEventListener("input", function(){ this.classList.remove("field-error"); builderRender(); });
+});
+$("bCustSlot").addEventListener("change", builderRender);
+["builderWaBtn","builderWaBtn2","builderWaBtn3"].forEach(function(id){
+  $(id).addEventListener("click", validateBuilderOrder);
 });
 builderRender();
 
@@ -2220,6 +2363,10 @@ function renderAuthUI(){
       ? '<img src="'+authEsc(groczyUser.photoURL)+'" alt="">'
       : '<span class="avatar-init">'+authEsc((first||"G").charAt(0).toUpperCase())+'</span>';
     if(weekAuth)weekAuth.innerHTML='<div class="week-greet"><div><h3>🙏 '+(hi?"Namaste":"Namaste")+(first?", "+authEsc(first):"")+'!</h3><p>'+(hi?"Aap login hain. Aapka plan judte hi asal menu yahan dikhega — abhi neeche sample menu hai.":"You are logged in. Once your plan is linked, your real menu will show here — below is a sample menu for now.")+'</p></div><button type="button" class="btn ghost sm" id="weekLogoutBtn">'+(hi?"Logout":"Logout")+'</button></div>';
+    var bn=document.getElementById("bCustName");
+    if(bn&&!bn.value.trim()&&groczyUser.displayName){bn.value=groczyUser.displayName;if(typeof builderRender==="function")builderRender();}
+    var bm=document.getElementById("bCustMobile");
+    if(bm&&!bm.value.trim()&&groczyUser.phoneNumber){bm.value=groczyUser.phoneNumber.replace(/\D/g,"").slice(-10);if(typeof builderRender==="function")builderRender();}
     var sample=document.querySelector(".week-sample");
     if(sample)sample.textContent=hi?"Sample menu — aapka plan judte hi asal menu yahan dikhega":"Sample menu — your real menu will appear here once your plan is linked";
   }else{
